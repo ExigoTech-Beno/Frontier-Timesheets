@@ -4,7 +4,9 @@ import * as path from 'path';
 import { getSessionsForRange, CopilotSession } from './sessions.js';
 import { classifySession } from './classifier.js';
 
-const MAX_SESSION_HOURS = 4;   // session spans include idle time; cap the estimate
+const NO_ACTIVITY_CAP_HOURS = 1;   // Copilot sessions only expose start/end, so cap the span
+// Automated tooling folders that are never work
+const IGNORED_PROJECTS = [/canvas-catalog-probe/i];
 const MERGE_GAP_MS      = 30 * 60_000;
 const STORE_DIR         = path.join(os.homedir(), '.frontier-timesheets');
 const STORE_FILE        = path.join(STORE_DIR, 'decisions.json');
@@ -64,6 +66,7 @@ export function reviewDay(date: string): Block[] {
       to:   Math.min(new Date(s.ended).getTime(),   dayEnd),
     }))
     .filter(x => x.to >= x.from && localDate(x.from) === date)
+    .filter(x => !IGNORED_PROJECTS.some(r => r.test(x.s.project)))
     .map(x => ({ ...x, p: classifySession(x.s.project, x.s.title) }))
     .sort((a, b) => a.from - b.from);
 
@@ -80,7 +83,13 @@ export function reviewDay(date: string): Block[] {
     const p     = g[0].p;
     const from  = Math.min(...g.map(x => x.from));
     const to    = Math.max(...g.map(x => x.to));
-    const hours = round025(g.reduce((sum, x) => sum + Math.min((x.to - x.from) / 3_600_000, MAX_SESSION_HOURS), 0));
+    const hours = round025(g.reduce((sum, x) => {
+      const full = new Date(x.s.ended).getTime() - new Date(x.s.started).getTime();
+      const h = x.s.activeMs !== undefined
+        ? x.s.activeMs * ((x.to - x.from) / Math.max(full, 1)) / 3_600_000
+        : Math.min((x.to - x.from) / 3_600_000, NO_ACTIVITY_CAP_HOURS);
+      return sum + h;
+    }, 0));
     const id    = `${date}|${p.name}|${new Date(from).toISOString()}`;
     const learned = store.projectDefaults[p.name];
 
@@ -89,6 +98,9 @@ export function reviewDay(date: string): Block[] {
     if (learned !== undefined) {
       suggest = learned ? 'billable' : 'non-billable';
       reason  = `you previously marked "${p.name}" as ${suggest}`;
+    } else if (p.internal) {
+      suggest = 'non-billable';
+      reason  = 'internal work (marketing/offer/tooling)';
     } else if (p.category === 'project') {
       suggest = 'billable';
       reason  = 'matches a named client/engagement project';

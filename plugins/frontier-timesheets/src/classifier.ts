@@ -19,6 +19,7 @@ export interface ProjectDef {
   urlPatterns?: string[];
   repos?:       string[];
   keywords?:    string[];
+  internal?:    boolean; // internal work (marketing, offers) — suggest non-billable
 }
 
 // Order matters — first match wins.
@@ -36,7 +37,15 @@ export const PROJECTS: ProjectDef[] = [
   { name: 'NSWPolicyAgent',         category: 'project', color: '#16a34a', repos: ['NSWPolicyAgent'],                       keywords: ['NSW Policy', 'LGA Policy'] },
   { name: 'LG Professionals',       category: 'project', color: '#16a34a', repos: ['lgp-whiteboard', 'VibeSubmissions'],    keywords: ['LG Professionals', 'LGP'] },
   { name: 'KlaviyoStrategy',        category: 'project', color: '#e879f9', repos: ['KlaviyoStrategy'],                      keywords: ['Klaviyo'] },
-  { name: 'Frontier Timesheets',    category: 'project', color: '#ec4899', repos: ['Frontier-Timesheets'],                  keywords: ['Frontier Timesheets', 'timesheet'] },
+  { name: 'Frontier Timesheets',    category: 'project', color: '#ec4899', repos: ['Frontier-Timesheets'],                  keywords: ['Frontier Timesheets', 'timesheet'], internal: true },
+  { name: 'Campbelltown Council',   category: 'project', color: '#0ea5e9', keywords: ['Campbelltown'] },
+  { name: 'Rentco Demo',            category: 'project', color: '#14b8a6', keywords: ['Rentco'] },
+  { name: 'Fabric Demos',           category: 'project', color: '#0078d4', keywords: ['Fabric demo', 'FabricIQDemo', 'CRO27'] },
+  { name: 'Telstra CPS Agent',      category: 'project', color: '#2563eb', keywords: ['Telstra'] },
+  { name: 'Marketplace Offers',     category: 'project', color: '#a855f7', keywords: ['Marketplace', 'Limen', 'Managed Intelligence', 'ADM Readiness'], internal: true },
+  { name: 'Exigo Marketing',        category: 'project', color: '#f43f5e', keywords: ['exigotech marketing', 'exigotech-marketing'], internal: true },
+  { name: 'AI Adoption Programme',  category: 'project', color: '#7c3aed', keywords: ['AIAdoptionProgram'], internal: true },
+  { name: 'Learning',               category: 'learning', color: '#f59e0b', keywords: ['Learning Unit'] },
 
   // ── AI assistants & tools (before broad Microsoft catch-all) ──────────────
   { name: 'AI Tools',               category: 'ai-tools', color: '#06b6d4', urlPatterns: ['claude.ai', 'anthropic.com', 'openai.com', 'chat.openai.com', 'copilot.microsoft.com', 'gemini.google.com', 'bard.google.com', 'perplexity.ai', 'mistral.ai', 'huggingface.co'] },

@@ -10,6 +10,18 @@ export interface CopilotSession {
   ended:     string; // ISO 8601
   turns:     number;
   gitBranch: string;
+  activeMs?: number; // time between consecutive events, gaps >15 min excluded (Claude only)
+}
+
+const ACTIVE_GAP_MS = 15 * 60_000;
+
+function activeMsOf(timestamps: number[]): number {
+  let total = 0;
+  for (let i = 1; i < timestamps.length; i++) {
+    const gap = timestamps[i] - timestamps[i - 1];
+    if (gap <= ACTIVE_GAP_MS) total += gap;
+  }
+  return total;
 }
 
 interface Entry {
@@ -141,6 +153,7 @@ export function getSessionsForRange(startDate: string, endDate: string): Copilot
         ended:     timed[timed.length - 1].timestamp!,
         turns,
         gitBranch: branch,
+        activeMs:  activeMsOf(timed.map(e => new Date(e.timestamp!).getTime())),
       });
     }
   }
