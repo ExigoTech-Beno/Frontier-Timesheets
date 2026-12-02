@@ -2,6 +2,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+export interface TokenUsage { input: number; output: number; cacheRead: number; cacheWrite: number; }
+
 export interface CopilotSession {
   project:   string;
   title:     string;
@@ -12,6 +14,40 @@ export interface CopilotSession {
   gitBranch: string;
   activeMs?: number; // time between consecutive events, gaps >15 min excluded (Claude only)
   activeByDay?: Record<string, number>; // same, split by local date (YYYY-MM-DD)
+  tokensByDay?: Record<string, TokenUsage>;
+  modelsByDay?: Record<string, string[]>;
+  promptsByDay?: Record<string, number>;
+}
+
+function usageByDay(entries: Entry[]): Pick<CopilotSession, 'tokensByDay' | 'modelsByDay' | 'promptsByDay'> {
+  const tokensByDay: Record<string, TokenUsage> = {};
+  const modelsByDay: Record<string, string[]> = {};
+  const promptsByDay: Record<string, number> = {};
+  const seen = new Set<string>();
+
+  for (const e of entries) {
+    if (!e.timestamp) continue;
+    const day = localDay(new Date(e.timestamp).getTime());
+    if (e.type === 'user' && !e.isMeta) promptsByDay[day] = (promptsByDay[day] ?? 0) + 1;
+    if (e.type !== 'assistant') continue;
+
+    const u = e.message?.usage as Record<string, number> | undefined;
+    const mid = e.message?.id ?? e.requestId;
+    if (!u || (mid && seen.has(mid))) continue; // streamed chunks repeat the same message id
+    if (mid) seen.add(mid);
+
+    const t = (tokensByDay[day] ??= { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+    t.input      += u.input_tokens ?? 0;
+    t.output     += u.output_tokens ?? 0;
+    t.cacheRead  += u.cache_read_input_tokens ?? 0;
+    t.cacheWrite += u.cache_creation_input_tokens ?? 0;
+    const model = e.message?.model;
+    if (model && !model.startsWith('<')) {
+      const list = (modelsByDay[day] ??= []);
+      if (!list.includes(model)) list.push(model);
+    }
+  }
+  return { tokensByDay, modelsByDay, promptsByDay };
 }
 
 const ACTIVE_GAP_MS = 15 * 60_000;
@@ -45,6 +81,7 @@ interface Entry {
   gitBranch?: string;
   aiTitle?:   string;
   message?: {
+    id?:      string;
     model?:   string;
     content?: unknown;
     usage?:   unknown;
@@ -168,6 +205,7 @@ export function getSessionsForRange(startDate: string, endDate: string): Copilot
         gitBranch: branch,
         activeMs:  activeMsOf(timed.map(e => new Date(e.timestamp!).getTime())),
         activeByDay: activeByDayOf(timed.map(e => new Date(e.timestamp!).getTime())),
+        ...usageByDay(entries),
       });
     }
   }

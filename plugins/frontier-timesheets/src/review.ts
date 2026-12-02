@@ -35,6 +35,10 @@ export interface Block {
   estHours:  number;
   suggest:   'billable' | 'non-billable' | 'ask';
   reason:    string;
+  sessionCount: number;
+  prompts:   number;
+  models:    string[];
+  tokens:    { input: number; output: number; cacheRead: number; cacheWrite: number };
   decision?: Decision;
 }
 
@@ -124,6 +128,14 @@ export function reviewDay(date: string): Block[] {
       end:      new Date(to).toISOString(),
       estHours: hours,
       suggest, reason,
+      sessionCount: g.length,
+      prompts: g.reduce((n, x) => n + (x.s.promptsByDay?.[date] ?? 0), 0),
+      models:  [...new Set(g.flatMap(x => x.s.modelsByDay?.[date] ?? []))],
+      tokens:  g.reduce((t, x) => {
+        const u = x.s.tokensByDay?.[date];
+        if (u) { t.input += u.input; t.output += u.output; t.cacheRead += u.cacheRead; t.cacheWrite += u.cacheWrite; }
+        return t;
+      }, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }),
       decision: store.decisions[id],
     };
   });
