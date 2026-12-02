@@ -11,17 +11,30 @@ export interface CopilotSession {
   turns:     number;
   gitBranch: string;
   activeMs?: number; // time between consecutive events, gaps >15 min excluded (Claude only)
+  activeByDay?: Record<string, number>; // same, split by local date (YYYY-MM-DD)
 }
 
 const ACTIVE_GAP_MS = 15 * 60_000;
 
-function activeMsOf(timestamps: number[]): number {
-  let total = 0;
+function localDay(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function activeByDayOf(timestamps: number[]): Record<string, number> {
+  const out: Record<string, number> = {};
   for (let i = 1; i < timestamps.length; i++) {
     const gap = timestamps[i] - timestamps[i - 1];
-    if (gap <= ACTIVE_GAP_MS) total += gap;
+    if (gap <= ACTIVE_GAP_MS) {
+      const k = localDay(timestamps[i]);
+      out[k] = (out[k] ?? 0) + gap;
+    }
   }
-  return total;
+  return out;
+}
+
+function activeMsOf(timestamps: number[]): number {
+  return Object.values(activeByDayOf(timestamps)).reduce((a, b) => a + b, 0);
 }
 
 interface Entry {
@@ -154,6 +167,7 @@ export function getSessionsForRange(startDate: string, endDate: string): Copilot
         turns,
         gitBranch: branch,
         activeMs:  activeMsOf(timed.map(e => new Date(e.timestamp!).getTime())),
+        activeByDay: activeByDayOf(timed.map(e => new Date(e.timestamp!).getTime())),
       });
     }
   }

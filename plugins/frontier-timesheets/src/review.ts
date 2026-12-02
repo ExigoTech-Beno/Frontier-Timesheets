@@ -65,7 +65,10 @@ export function reviewDay(date: string): Block[] {
       from: Math.max(new Date(s.started).getTime(), dayStart),
       to:   Math.min(new Date(s.ended).getTime(),   dayEnd),
     }))
-    .filter(x => x.to >= x.from && localDate(x.from) === date)
+    .filter(x => x.to >= x.from)
+    // Sessions with event timestamps count only on days they were active; start/end-only
+    // sessions (Copilot) count on the day they were created, never spread across days
+    .filter(x => x.s.activeByDay ? (x.s.activeByDay[date] ?? 0) > 0 : localDate(new Date(x.s.started).getTime()) === date)
     .filter(x => !IGNORED_PROJECTS.some(r => r.test(x.s.project)))
     .map(x => ({ ...x, p: classifySession(x.s.project, x.s.title) }))
     .sort((a, b) => a.from - b.from);
@@ -84,9 +87,8 @@ export function reviewDay(date: string): Block[] {
     const from  = Math.min(...g.map(x => x.from));
     const to    = Math.max(...g.map(x => x.to));
     const hours = round025(g.reduce((sum, x) => {
-      const full = new Date(x.s.ended).getTime() - new Date(x.s.started).getTime();
-      const h = x.s.activeMs !== undefined
-        ? x.s.activeMs * ((x.to - x.from) / Math.max(full, 1)) / 3_600_000
+      const h = x.s.activeByDay
+        ? (x.s.activeByDay[date] ?? 0) / 3_600_000
         : Math.min((x.to - x.from) / 3_600_000, NO_ACTIVITY_CAP_HOURS);
       return sum + h;
     }, 0));
