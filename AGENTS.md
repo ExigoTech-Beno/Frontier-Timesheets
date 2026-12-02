@@ -103,3 +103,9 @@ When making changes:
 - After editing `src/*.ts`, rebuild: `cd plugins/frontier-timesheets && npm run build`
 - After editing a skill, reinstall: `copilot plugin uninstall frontier-timesheets && copilot plugin install ./plugins/frontier-timesheets`
 - Keep skill descriptions under 1024 characters (Copilot CLI silently drops longer ones)
+
+## Month-End Automation
+
+- `plugins/frontier-timesheets/scripts/month-end.mjs` builds the monthly review report + email draft (`-Auto.html`, `-Email.txt`, `-Draft.eml`) in `~/Documents/Frontier-Timesheets-Reports` (outside the repo), tries Outlook COM then falls back to an unsent `.eml` (New Outlook has no COM), and posts a Teams Workflows webhook (`TEAMS_WEBHOOK_URL` env/secret or `~/.frontier-timesheets/teams-webhook.txt`).
+- `.github/workflows/month-end-review.yml` runs it on a self-hosted runner labelled `frontier-review` on days 28-31; the script only proceeds on the real last day and only for 2026-12..2027-05.
+- Manual run: `node scripts/month-end.mjs --month YYYY-MM --force [--no-outlook] [--no-teams]`.

@@ -1,0 +1,22 @@
+name: Month-end review
+
+# Runs on a self-hosted Windows runner (the laptop) because session, browser and git data are local.
+# Cron fires on days 28-31; the script only proceeds on the real last day and only Dec 2026 - May 2027.
+on:
+  schedule:
+    - cron: '0 8 28-31 * *'
+  workflow_dispatch:
+
+jobs:
+  review:
+    runs-on: [self-hosted, windows, frontier-review]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build plugin
+        working-directory: plugins/frontier-timesheets
+        run: npm ci; npm run build
+      - name: Generate report, draft email, notify Teams
+        working-directory: plugins/frontier-timesheets
+        run: node scripts/month-end.mjs
+        env:
+          TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
