@@ -53,14 +53,53 @@ function firstPrompt(entries: Entry[]): string {
   return '';
 }
 
+// Copilot CLI: metadata only (workspace.yaml) — never reads prompts or file contents.
+function getCopilotSessions(startMs: number, endMs: number): CopilotSession[] {
+  const root = path.join(os.homedir(), '.copilot', 'session-state');
+  if (!fs.existsSync(root)) return [];
+  const out: CopilotSession[] = [];
+
+  for (const dir of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!dir.isDirectory()) continue;
+    const yamlPath = path.join(root, dir.name, 'workspace.yaml');
+    if (!fs.existsSync(yamlPath)) continue;
+
+    const kv: Record<string, string> = {};
+    for (const line of fs.readFileSync(yamlPath, 'utf-8').split(/\r?\n/)) {
+      const m = line.match(/^(\w+):\s*(.*)$/);
+      if (m) kv[m[1]] = m[2].trim();
+    }
+    if (!kv.created_at || !kv.updated_at) continue;
+    const s = new Date(kv.created_at).getTime();
+    const e = new Date(kv.updated_at).getTime();
+    if (e < startMs || s > endMs) continue;
+
+    const cwd = (kv.cwd ?? '').replace(/^\\\\\?\\/, '');
+    out.push({
+      project:   path.basename(cwd) || cwd || '(unknown)',
+      title:     kv.summary || kv.name || '(copilot cli session)',
+      model:     'copilot-cli',
+      started:   kv.created_at,
+      ended:     kv.updated_at,
+      turns:     0,
+      gitBranch: '',
+    });
+  }
+  return out;
+}
+
 export function getSessionsForRange(startDate: string, endDate: string): CopilotSession[] {
+  const startMs0 = new Date(startDate).getTime();
+  const endMs0   = new Date(endDate).getTime() + 86_400_000;
+  const copilot  = getCopilotSessions(startMs0, endMs0);
+
   const claudeDir = path.join(os.homedir(), '.claude', 'projects');
-  if (!fs.existsSync(claudeDir)) return [];
+  if (!fs.existsSync(claudeDir)) return copilot.sort((a, b) => a.started.localeCompare(b.started));
 
   const startMs = new Date(startDate).getTime();
   const endMs   = new Date(endDate).getTime() + 86_400_000;
 
-  const sessions: CopilotSession[] = [];
+  const sessions: CopilotSession[] = [...copilot];
 
   for (const dir of fs.readdirSync(claudeDir, { withFileTypes: true })) {
     if (!dir.isDirectory()) continue;

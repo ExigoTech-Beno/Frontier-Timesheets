@@ -13,6 +13,7 @@ import { getBrowserHistory } from './browser.js';
 import { getGitHubEvents } from './github-events.js';
 import { getSessionsForRange } from './sessions.js';
 import { buildReport } from './report.js';
+import { reviewDay, recordDecision, formatReview } from './review.js';
 
 const config = loadConfig();
 const client = new DataverseClient(config);
@@ -296,6 +297,34 @@ const TOOLS: Tool[] = [
     },
   },
   {
+    name: 'day_review',
+    description:
+      'Review one day of Copilot/Claude CLI session activity as classified blocks (project, estimated hours, ' +
+      'suggested billable/non-billable). Use before creating timesheet entries; then ask the user to confirm each block ' +
+      'and call day_record_decision. Metadata only — no prompts or file contents are read.',
+    inputSchema: {
+      type: 'object',
+      required: ['date'],
+      properties: { date: { type: 'string', description: 'Day to review (YYYY-MM-DD, local time)' } },
+    },
+  },
+  {
+    name: 'day_record_decision',
+    description:
+      'Record whether a day_review block was billable. Saved locally in ~/.frontier-timesheets/decisions.json and ' +
+      'used to improve future suggestions for that project.',
+    inputSchema: {
+      type: 'object',
+      required: ['block_id', 'billable'],
+      properties: {
+        block_id: { type: 'string', description: 'Block id from day_review' },
+        billable: { type: 'boolean' },
+        project:  { type: 'string', description: 'Override project name' },
+        hours:    { type: 'number', description: 'Confirmed hours (overrides estimate)' },
+      },
+    },
+  },
+  {
     name: 'activity_build_report',
     description:
       'Generate a full HTML work activity report for a date range by combining browser history, ' +
@@ -557,6 +586,16 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           `• [${e.timestamp.substring(0, 16).replace('T', ' ')}] ${e.repo} — ${e.description}`
         );
         return text(`💻 GitHub Events — ${events.length} events:\n\n` + lines.join('\n'));
+      }
+
+      case 'day_review': {
+        const date = a.date as string;
+        return text(formatReview(date, reviewDay(date)));
+      }
+
+      case 'day_record_decision': {
+        const d = recordDecision(a.block_id as string, a.billable as boolean, a.project as string | undefined, a.hours as number | undefined);
+        return text(`Recorded: ${d.billable ? 'billable' : 'non-billable'} → ${d.project}${d.hours ? ` (${d.hours}h)` : ''}.`);
       }
 
       case 'activity_build_report': {

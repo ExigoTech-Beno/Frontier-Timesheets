@@ -54,6 +54,12 @@ Frontier-Timesheets/
 | `graph_get_emails` | Received email summary for a date range — sender, subject, preview (`Mail.Read`) |
 | `graph_get_teams_chats` | Teams chats active during a date range — topic, last message preview (`Chat.Read`) |
 
+### Day Review (billable classification)
+| Tool | Purpose |
+|------|---------|
+| `day_review` | Classify a day's Copilot/Claude CLI sessions into project blocks with estimated hours and billable suggestion (metadata only) |
+| `day_record_decision` | Save billable yes/no per block to `~/.frontier-timesheets/decisions.json`; learns per-project defaults |
+
 ### Work Activity Report
 | Tool | Purpose |
 |------|---------|

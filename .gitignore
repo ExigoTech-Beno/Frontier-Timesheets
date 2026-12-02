@@ -3,3 +3,9 @@ dist/
 .env
 *.env.local
 *.tsbuildinfo
+
+# Local AI session history - never commit
+.claude/
+.copilot/
+session-state/
+*.jsonl
